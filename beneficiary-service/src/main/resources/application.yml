@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: beneficiary-service
+  datasource:
+    url: jdbc:h2:mem:beneficiaries;DB_CLOSE_DELAY=-1
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: create
+
+server:
+  port: 8081
+
+axon:
+  axonserver:
+    servers: ${AXON_SERVER:localhost:8124}
+  serializer:
+    general: jackson
+    events: jackson
+    messages: jackson
