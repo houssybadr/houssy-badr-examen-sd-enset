@@ -1,5 +1,8 @@
 package com.project.transfer;
 
 public enum TransferStatus {
-    PENDING
+    PENDING,
+    EXECUTED,
+    REJECTED,
+    CANCELED
 }

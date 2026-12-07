@@ -1,8 +1,10 @@
 package com.project.transfer.aggregates;
 
 import com.project.transfer.TransferStatus;
+import com.project.transfer.commands.ChangeTransferStatus;
 import com.project.transfer.commands.CreateTransfer;
 import com.project.transfer.events.TransferCreated;
+import com.project.transfer.events.TransferStatusChanged;
 import org.axonframework.commandhandling.CommandExecutionException;
 import org.axonframework.commandhandling.CommandHandler;
 import org.axonframework.eventsourcing.EventSourcingHandler;
@@ -41,9 +43,23 @@ public class TransferAggregate {
                 command.description(), command.date(), command.type(), TransferStatus.PENDING));
     }
 
+    @CommandHandler
+    public void handle(ChangeTransferStatus command) {
+        if (status != TransferStatus.PENDING || command.status() == null || command.status() == TransferStatus.PENDING) {
+            String reason = "Seul un virement PENDING peut passer à un état final.";
+            throw new CommandExecutionException(reason, null, reason);
+        }
+        apply(new TransferStatusChanged(id, command.status()));
+    }
+
     @EventSourcingHandler
     public void on(TransferCreated event) {
         id = event.id();
+        status = event.status();
+    }
+
+    @EventSourcingHandler
+    public void on(TransferStatusChanged event) {
         status = event.status();
     }
 
