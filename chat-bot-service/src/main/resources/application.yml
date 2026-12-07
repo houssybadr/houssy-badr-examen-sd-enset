@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: chat-bot-service
+  ai:
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY}
+        chat:
+          options:
+            model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+    mcp:
+      client:
+        name: chat-bot-service
+        streamable-http:
+          connections:
+            beneficiaries:
+              url: ${BENEFICIARY_SERVICE_URL:http://localhost:8081}
+            transfers:
+              url: ${TRANSFER_SERVICE_URL:http://localhost:8082}
+
+server:
+  port: 8083
