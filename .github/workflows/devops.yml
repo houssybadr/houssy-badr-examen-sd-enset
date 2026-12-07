@@ -1,0 +1,40 @@
+name: DevOps
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-deploy-and-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GEMINI_API_KEY: local-smoke-test
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Compiler les applications et construire les images
+        run: docker compose build
+
+      - name: Déployer dans l’environnement temporaire du runner
+        run: docker compose up -d --wait --wait-timeout 210
+
+      - name: Vérifier la passerelle et le frontend
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 20 --retry-delay 3 --retry-all-errors http://localhost:8080/api/beneficiaries | jq -e 'length == 2'
+          curl -fsS --retry 20 --retry-delay 3 --retry-all-errors http://localhost:5173/api/transfers | jq -e 'length == 2'
+          curl -fsS http://localhost:5173/ | grep -q 'Gestion bancaire'
+          for attempt in {1..20}; do
+            status=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+              -d '{}' http://localhost:8080/api/chat)
+            if [ "$status" = 400 ]; then exit 0; fi
+            sleep 3
+          done
+          exit 1
+
+      - name: Arrêter le déploiement temporaire
+        if: always()
+        run: docker compose down

@@ -1,0 +1,133 @@
+name: enset-banking
+
+x-backend: &backend
+  context: .
+  dockerfile: Dockerfile
+
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  retries: 30
+  start_period: 10s
+
+x-discovery: &discovery
+  CONFIG_SERVER_URL: http://config-service:8888
+  EUREKA_URL: http://discovery-service:8761/eureka/
+
+x-domain: &domain
+  <<: *discovery
+  AXON_SERVER: axon-server:8124
+
+x-infrastructure: &infrastructure
+  config-service:
+    condition: service_healthy
+  discovery-service:
+    condition: service_healthy
+
+x-domain-dependencies: &domain-dependencies
+  <<: *infrastructure
+  axon-server:
+    condition: service_healthy
+
+services:
+  axon-server:
+    build:
+      <<: *backend
+      target: axon
+    hostname: axon-server
+    environment:
+      AXONIQ_AXONSERVER_STANDALONE: "true"
+      AXONIQ_AXONSERVER_HOSTNAME: axon-server
+      AXONIQ_AXONSERVER_INTERNAL_HOSTNAME: axon-server
+    ports:
+      - "127.0.0.1:8024:8024"
+    volumes:
+      - axon-data:/axonserver/data
+      - axon-events:/axonserver/events
+      - axon-log:/axonserver/log
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8024/actuator/health"]
+
+  config-service:
+    build:
+      <<: *backend
+      args:
+        MODULE: config-service
+    ports:
+      - "127.0.0.1:8888:8888"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8888/gateway-service/default"]
+
+  discovery-service:
+    build:
+      <<: *backend
+      args:
+        MODULE: discovery-service
+    ports:
+      - "127.0.0.1:8761:8761"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8761/eureka/apps"]
+
+  beneficiary-service:
+    build:
+      <<: *backend
+      args:
+        MODULE: beneficiary-service
+    environment: *domain
+    depends_on: *domain-dependencies
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/api/beneficiaries"]
+
+  transfer-service:
+    build:
+      <<: *backend
+      args:
+        MODULE: transfer-service
+    environment: *domain
+    depends_on: *domain-dependencies
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/api/transfers"]
+
+  chat-bot-service:
+    build:
+      <<: *backend
+      args:
+        MODULE: chat-bot-service
+    environment:
+      <<: *discovery
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Definir GEMINI_API_KEY avant le demarrage}
+      BENEFICIARY_SERVICE_URL: http://beneficiary-service:8081
+      TRANSFER_SERVICE_URL: http://transfer-service:8082
+    depends_on:
+      <<: *infrastructure
+      beneficiary-service:
+        condition: service_healthy
+      transfer-service:
+        condition: service_healthy
+
+  gateway-service:
+    build:
+      <<: *backend
+      args:
+        MODULE: gateway-service
+    environment: *discovery
+    depends_on: *infrastructure
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - gateway-service
+    ports:
+      - "127.0.0.1:5173:80"
+
+volumes:
+  axon-data:
+  axon-events:
+  axon-log:
