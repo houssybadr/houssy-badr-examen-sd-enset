@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: transfer-service
+
+server:
+  port: 8082
+
+axon:
+  axonserver:
+    servers: ${AXON_SERVER:localhost:8124}
+  serializer:
+    general: jackson
+    events: jackson
+    messages: jackson
